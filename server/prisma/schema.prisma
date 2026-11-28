@@ -1,0 +1,147 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  BUYER
+  VENDOR
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  SHIPPED
+  DELIVERED
+  REFUNDED
+  DISPUTED
+  CANCELLED
+}
+
+enum PayoutStatus {
+  SCHEDULED
+  APPROVED
+  RELEASED
+  REJECTED
+}
+
+model User {
+  id                String         @id @default(cuid())
+  email             String         @unique
+  password          String
+  name              String
+  avatar            String?
+  role              Role           @default(BUYER)
+  createdAt         DateTime       @default(now())
+  resetToken        String?
+  resetTokenExpires DateTime?
+  vendor            VendorProfile?
+  orders            Order[]
+}
+
+model VendorProfile {
+  id              String        @id @default(cuid())
+  userId          String        @unique
+  user            User          @relation(fields: [userId], references: [id])
+  businessName    String
+  taxId           String
+  bankAccount     String
+  approved        Boolean       @default(false)
+  stripeAccountId String?
+  products        Product[]
+  orderGroups     VendorOrder[]
+}
+
+model Product {
+  id          String        @id @default(cuid())
+  vendorId    String
+  vendor      VendorProfile @relation(fields: [vendorId], references: [id])
+  name        String
+  description String
+  priceMinor  Int
+  category    String
+  images      String[]
+  stock       Int
+  archived    Boolean       @default(false)
+  flagged     Boolean       @default(false)
+  rating      Float         @default(0)
+  createdAt   DateTime      @default(now())
+  items       OrderItem[]
+
+  @@index([vendorId])
+  @@index([category])
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  buyerId         String
+  buyer           User          @relation(fields: [buyerId], references: [id])
+  status          OrderStatus   @default(PENDING)
+  totalMinor      Int
+  feeMinor        Int
+  paymentIntentId String?       @unique
+  createdAt       DateTime      @default(now())
+  vendorOrders    VendorOrder[]
+  logs            OrderLog[]
+}
+
+model VendorOrder {
+  id            String        @id @default(cuid())
+  orderId       String
+  order         Order         @relation(fields: [orderId], references: [id])
+  vendorId      String
+  vendor        VendorProfile @relation(fields: [vendorId], references: [id])
+  subtotalMinor Int
+  feeMinor      Int
+  status        OrderStatus   @default(PENDING)
+  items         OrderItem[]
+  payout        Payout?
+}
+
+model OrderItem {
+  id             String      @id @default(cuid())
+  vendorOrderId  String
+  vendorOrder    VendorOrder @relation(fields: [vendorOrderId], references: [id])
+  productId      String
+  product        Product     @relation(fields: [productId], references: [id])
+  qty            Int
+  unitPriceMinor Int
+}
+
+model OrderLog {
+  id        String       @id @default(cuid())
+  orderId   String
+  order     Order        @relation(fields: [orderId], references: [id])
+  fromState OrderStatus?
+  toState   OrderStatus
+  actorId   String?
+  createdAt DateTime     @default(now())
+}
+
+model Payout {
+  id            String       @id @default(cuid())
+  vendorOrderId String       @unique
+  vendorOrder   VendorOrder  @relation(fields: [vendorOrderId], references: [id])
+  amountMinor   Int
+  status        PayoutStatus @default(SCHEDULED)
+  releaseAt     DateTime
+}
+
+model LedgerEntry {
+  id          String   @id @default(cuid())
+  orderId     String?
+  type        String
+  amountMinor Int
+  createdAt   DateTime @default(now())
+}
+
+model WebhookEvent {
+  id          String   @id
+  type        String
+  processedAt DateTime @default(now())
+}
