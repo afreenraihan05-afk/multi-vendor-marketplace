@@ -117,7 +117,7 @@ router.post("/", requireAuth, requireRole("BUYER"), async (req, res) => {
 // Buyer apne order ka status dekhe
 router.get("/:id", requireAuth, requireRole("BUYER"), async (req, res) => {
   const order = await prisma.order.findFirst({
-    where: { id: req.params.id, buyerId: req.user!.id },
+    where: { id: String(req.params.id), buyerId: req.user!.id },
     include: { vendorOrders: { include: { items: true } }, logs: true },
   });
   if (!order) return res.status(404).json({ error: "Not found" });
