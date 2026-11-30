@@ -3,6 +3,7 @@ import { z } from "zod";
 import Stripe from "stripe";
 import { prisma } from "../lib/prisma";
 import { requireAuth, requireRole } from "../middleware/auth";
+import { calcFee } from "../services/fees";
 
 const router = Router();
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!);
@@ -48,7 +49,7 @@ router.post("/", requireAuth, requireRole("BUYER"), async (req, res) => {
   let feeMinor = 0;
   const vendorOrders = [...groups.entries()].map(([vendorId, items]) => {
     const subtotalMinor = items.reduce((s, i) => s + i.qty * i.unitPriceMinor, 0);
-    const fee = Math.round((subtotalMinor * FEE_PERCENT) / 100);
+    const fee = calcFee(subtotalMinor, FEE_PERCENT);
     totalMinor += subtotalMinor + fee; // buyer subtotal + fee deta hai
     feeMinor += fee;
     return { vendorId, subtotalMinor, feeMinor: fee, items: { create: items } };
